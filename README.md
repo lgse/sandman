@@ -55,7 +55,9 @@ Sandman uses Quickshell's idle monitor with inhibitor support and turns the disp
 
 ## How sleep and hibernate work
 
-Sandman uses Quickshell's idle monitor with inhibitor support and requests suspend through `systemctl suspend`. Applications holding an idle inhibitor can prevent the timer from firing, and system-level sleep inhibitors can reject the suspend request. Omarchy's **Stay Awake** mode pauses this timer too.
+Sandman uses Quickshell's idle monitor with inhibitor support and requests suspend through `systemctl suspend`. Applications holding an idle inhibitor can prevent the timer from firing. Omarchy's **Stay Awake** mode pauses this timer too.
+
+When the timer fires, Sandman first asks logind for sleep inhibitors. It backs off while one is held in `block` or `block-weak` mode (see `systemd-inhibit --list`). The panel then reports that sleep was blocked, and the shell log names the inhibitor. `block-weak` counts as well: logind lets the lock's owner override it, which suits a suspend you ask for by hand, but not one the idle timer decides. A keep-awake tool can hold such a lock to stop idle sleep and still let you suspend from the menu. A full `block` lock would make that ask for an administrator password. Closing the lid with **Sleep** selected suspends regardless, just as logind does.
 
 When **Hibernate after sleep** is enabled, Sandman instead requests `systemctl suspend-then-hibernate`. systemd sets an RTC wake alarm, wakes after the chosen delay, and hibernates. Sandman stores the delay in `/etc/systemd/sleep.conf.d/90-sandman.conf`; changing or disabling it requires administrator authorization. The option is available only when logind reports that suspend-then-hibernate is supported. When it is unavailable, Sandman disables the positive timeout choices and reports any prerequisite it can detect, including missing disk-backed swap, missing kernel hibernation support, missing resume discovery, or restrictive kernel lockdown. **Off** remains available so an old setting can always be cleared.
 

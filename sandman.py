@@ -458,7 +458,52 @@ def sleep_action(hibernate_after_sleep: bool, gpus: list[str]) -> str:
     return "suspend-then-hibernate" if hibernate_after_sleep and not gpus else "suspend"
 
 
-def request_sleep(hibernate_after_sleep: bool) -> int:
+def blocking_sleep_inhibitors() -> list[str]:
+    """Name the inhibitors that hold a blocking lock on sleep.
+
+    Both `block` and `block-weak` count. logind lets the owner of a block-weak
+    lock override it, which suits a suspend the user asks for, but not one an
+    idle timer decides. A keep-awake toggle can then hold off idle sleep with a
+    block-weak lock and still let the user suspend by hand. A full block lock
+    makes that ask for an administrator password on systemd 257 and later.
+    If logind cannot be asked, nothing is held off.
+    """
+    override = os.environ.get("SANDMAN_INHIBITORS_PATH")
+    try:
+        if override:
+            text = Path(override).read_text(encoding="utf-8")
+        else:
+            text = subprocess.run(
+                ["busctl", "--system", "--json=short", "call", "org.freedesktop.login1",
+                 "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "ListInhibitors"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=2,
+            ).stdout
+        inhibitors = json.loads(text)["data"][0]
+    except (OSError, UnicodeError, ValueError, KeyError, IndexError, TypeError,
+            subprocess.SubprocessError):
+        return []
+
+    held = []
+    for entry in inhibitors if isinstance(inhibitors, list) else []:
+        if not isinstance(entry, list) or len(entry) < 4:
+            continue
+        what, who, why, mode = (str(field) for field in entry[:4])
+        if "sleep" in what.split(":") and mode in ("block", "block-weak"):
+            held.append(f"{who} ({why})")
+    return held
+
+
+def request_sleep(hibernate_after_sleep: bool, idle: bool = False) -> int:
+    # Only the idle timer backs off. A lid close is an explicit request, and
+    # logind ignores sleep inhibitors for it too (LidSwitchIgnoreInhibited).
+    if idle:
+        held = blocking_sleep_inhibitors()
+        if held:
+            print(f"sandman: idle sleep held off by {'; '.join(held)}", file=sys.stderr)
+            return 1
     gpus = removable_gpus()
     action = sleep_action(hibernate_after_sleep, gpus)
     if hibernate_after_sleep and gpus:
@@ -543,13 +588,15 @@ def parser() -> argparse.ArgumentParser:
     lid.add_argument("action", choices=LID_ACTIONS)
     sleep_now = commands.add_parser("sleep")
     sleep_now.add_argument("--hibernate-after", action="store_true")
+    sleep_now.add_argument("--idle", action="store_true",
+                           help="requested by the idle timer: back off while a sleep inhibitor is held")
     return result
 
 
 def main() -> int:
     args = parser().parse_args()
     if args.command == "sleep":
-        return request_sleep(args.hibernate_after)
+        return request_sleep(args.hibernate_after, args.idle)
     try:
         if args.command == "init":
             config = initialize()

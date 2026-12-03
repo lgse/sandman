@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -14,7 +15,7 @@ Panel {
   property var hostWidget: null
   property var sandmanService: null
   readonly property var barIdentity: hostWidget || root
-  readonly property color contentForeground: bar ? bar.foreground : Color.foreground
+  readonly property color contentForeground: bar ? bar.foreground : Commons.Color.foreground
   readonly property string contentFontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property int screensaverSeconds: sandmanService ? sandmanService.screensaverSeconds : 150
   readonly property int displaySeconds: sandmanService ? sandmanService.displaySeconds : 0
@@ -258,7 +259,7 @@ Panel {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             text: "󰒲"
-            color: Color.accent
+            color: Commons.Color.accent
             font.family: root.contentFontFamily
             font.pixelSize: Style.space(42)
           }
@@ -442,7 +443,7 @@ Panel {
               && root.lockSeconds <= root.screensaverSeconds
             width: parent.width
             text: "Auto-lock is set before the screen saver can appear."
-            color: Color.urgent
+            color: Commons.Color.urgent
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap
@@ -554,7 +555,7 @@ Panel {
               && root.displaySeconds <= root.screensaverSeconds
             width: parent.width
             text: "Displays turn off before the screen saver can appear."
-            color: Color.urgent
+            color: Commons.Color.urgent
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap
@@ -766,7 +767,7 @@ Panel {
               && root.sleepSeconds <= root.screensaverSeconds
             width: parent.width
             text: "Sleep is set before the screen saver can appear."
-            color: Color.urgent
+            color: Commons.Color.urgent
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap
@@ -885,7 +886,7 @@ Panel {
               + (root.hibernateDiagnostic !== ""
                 ? root.hibernateDiagnostic
                 : "Check swap, kernel resume configuration, and firmware support.")
-            color: Color.urgent
+            color: Commons.Color.urgent
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap
@@ -895,7 +896,7 @@ Panel {
             visible: root.hibernateSeconds > 0 && root.sleepSeconds === 0
             width: parent.width
             text: "Enable Sleep for automatic hibernation after inactivity."
-            color: Color.urgent
+            color: Commons.Color.urgent
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap
@@ -916,7 +917,7 @@ Panel {
             visible: root.sandmanService && root.sandmanService.lastError !== ""
             width: parent.width
             text: root.sandmanService ? root.sandmanService.lastError : ""
-            color: Color.urgent
+            color: Commons.Color.urgent
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.caption
             horizontalAlignment: Text.AlignHCenter

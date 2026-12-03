@@ -37,8 +37,12 @@ Item {
   readonly property int sleepSeconds: Model.normalizedSeconds(configState.sleep, 0, true)
   readonly property int hibernateSeconds: Model.normalizedSeconds(configState.hibernate, 0, true)
   readonly property string lidAction: Model.normalizedLidAction(configState.lid)
-  property var lockService: null
-  readonly property bool sessionLocked: !!(lockService && lockService.locked)
+  // Omarchy lets a plugin look up only its own service, never the lock, so the
+  // lock state comes from Omarchy's public CLI (lockProbe below): read fresh
+  // whenever the cycle has to decide whether the user returned, and polled
+  // while a cycle runs locked, so an unlock still ends it.
+  property bool sessionLocked: false
+  property bool cancelCheckPending: false
   readonly property bool lidPresent: lidService.present
   readonly property bool lidClosed: lidService.closed
   readonly property string internalDisplay: lidService.internalDisplay
@@ -69,9 +73,8 @@ Item {
   // This helper is installed root-owned; never execute plugin code through pkexec.
   readonly property string hibernateHelperPath: "/usr/local/libexec/sandman-configure-hibernate"
 
-  function resolveLockService() {
-    if (root.lockService || !root.shell || !root.shell.serviceFor) return
-    root.lockService = root.shell.serviceFor("omarchy.lock")
+  function refreshLockState() {
+    if (!lockProbe.running) lockProbe.running = true
   }
 
   function cycleState() {
@@ -84,7 +87,16 @@ Item {
     }
   }
 
+  // Decide on a fresh lock state: input at the lock screen must not end the cycle.
   function cancelIfUserReturned() {
+    if (!root.idleCycleRunning) return
+    root.cancelCheckPending = true
+    refreshLockState()
+  }
+
+  function finishCancelCheck() {
+    if (!root.cancelCheckPending) return
+    root.cancelCheckPending = false
     if (Model.shouldCancelCycle(cycleState())) cancelIdleCycle()
   }
 
@@ -208,8 +220,8 @@ Item {
 
   function startIdleCycle() {
     if (!root.cycleEnabled || root.idleCycleRunning) return
-    resolveLockService()
     root.idleCycleRunning = true
+    refreshLockState()
     resetScreensaverWindows()
 
     // Omarchy starts the screensaver at the screensaver boundary. It briefly
@@ -251,10 +263,9 @@ Item {
   }
 
   onSessionLockedChanged: if (!root.sessionLocked && root.idleCycleRunning) cancelIdleCycle()
-  onShellChanged: resolveLockService()
   Component.onCompleted: {
     SandmanBridge.Bridge.service = root
-    resolveLockService()
+    refreshLockState()
     refreshStayAwakeState()
   }
 
@@ -419,8 +430,7 @@ Item {
     id: screensaverGrace
     interval: 3000
     repeat: false
-    onTriggered: if (Model.shouldCancelCycle(Object.assign(root.cycleState(),
-                       { graceRunning: screensaverCloseGrace.running }))) root.cancelIdleCycle()
+    onTriggered: root.cancelIfUserReturned()
   }
 
   // Hyprland can announce the screensaver closing before Omarchy reports the lock.
@@ -428,8 +438,7 @@ Item {
     id: screensaverCloseGrace
     interval: 1500
     repeat: false
-    onTriggered: if (Model.shouldCancelCycle(Object.assign(root.cycleState(),
-                       { graceRunning: screensaverGrace.running }))) root.cancelIdleCycle()
+    onTriggered: root.cancelIfUserReturned()
   }
 
   // When the screensaver boundary comes after the first idle stage (e.g. displays
@@ -440,6 +449,26 @@ Item {
     interval: Math.max(0, root.screensaverSeconds - root.firstIdleSeconds) * 1000
     repeat: false
     onTriggered: if (root.idleCycleRunning) screensaverGrace.restart()
+  }
+
+  Process {
+    id: lockProbe
+    command: ["omarchy-shell", "lock", "isLocked"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.sessionLocked = String(text).trim() === "true"
+        root.finishCancelCheck()
+      }
+    }
+  }
+
+  // Only an unlock needs watching: it ends the cycle (onSessionLockedChanged).
+  Timer {
+    interval: 5000
+    repeat: true
+    running: root.idleCycleRunning && root.sessionLocked
+    onTriggered: root.refreshLockState()
   }
 
   Connections {
@@ -522,6 +551,7 @@ Item {
     function setSleep(seconds: int): bool { return root.setSleep(seconds) }
     function setHibernate(seconds: int): bool { return root.setHibernate(seconds) }
     function setLid(action: string): bool { return root.setLid(action) }
-    function refresh(): void { root.refresh() }
+    // bool, not void: qmllint (Qt 6.12) exits 255 on any `: void` annotation.
+    function refresh(): bool { root.refresh(); return true }
   }
 }

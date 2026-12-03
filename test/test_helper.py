@@ -318,11 +318,20 @@ class SleepActionTest(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.drm = Path(self.temporary.name) / "drm"
         self.drm.mkdir()
+        self.inhibitors = Path(self.temporary.name) / "inhibitors.json"
+        self.set_inhibitors([])
         self.environment = {
             **os.environ,
             "SANDMAN_DRM_CLASS_PATH": str(self.drm),
             "SANDMAN_SYSTEMCTL": "echo",
+            "SANDMAN_INHIBITORS_PATH": str(self.inhibitors),
         }
+
+    def set_inhibitors(self, entries):
+        # The shape of `busctl --json=short call ... ListInhibitors`.
+        self.inhibitors.write_text(
+            json.dumps({"type": "a(ssssuu)", "data": [entries]}), encoding="utf-8"
+        )
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -357,6 +366,44 @@ class SleepActionTest(unittest.TestCase):
     def test_missing_drm_class_does_not_block_hibernate(self):
         self.environment["SANDMAN_DRM_CLASS_PATH"] = str(self.drm / "missing")
         self.assertEqual(self.sleep("--hibernate-after"), "suspend-then-hibernate")
+
+    def idle_sleep_held_off(self, *arguments):
+        completed = subprocess.run(
+            ["python3", str(HELPER), "sleep", "--idle", *arguments],
+            env=self.environment,
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(completed.returncode, 1, completed.stdout)
+        self.assertEqual(completed.stdout, "")
+        return completed.stderr
+
+    def test_idle_sleep_backs_off_for_a_block_weak_sleep_lock(self):
+        self.set_inhibitors([["sleep", "keep-awake", "Kept awake", "block-weak", 1000, 42]])
+        self.assertIn("keep-awake (Kept awake)", self.idle_sleep_held_off())
+
+    def test_idle_sleep_backs_off_for_a_block_lock_that_includes_sleep(self):
+        self.set_inhibitors([["shutdown:sleep", "player", "Playing", "block", 1000, 42]])
+        self.assertIn("player (Playing)", self.idle_sleep_held_off("--hibernate-after"))
+
+    def test_idle_sleep_ignores_delay_and_non_sleep_locks(self):
+        self.set_inhibitors([
+            ["sleep", "NetworkManager", "Turn off networks", "delay", 0, 1],
+            ["handle-lid-switch", "keep-awake", "Kept awake", "block", 1000, 42],
+            ["shutdown", "editor", "Unsaved work", "block", 1000, 43],
+        ])
+        self.assertEqual(self.sleep("--idle"), "suspend")
+
+    def test_lid_sleep_ignores_inhibitors(self):
+        self.set_inhibitors([["sleep", "keep-awake", "Kept awake", "block-weak", 1000, 42]])
+        self.assertEqual(self.sleep("--hibernate-after"), "suspend-then-hibernate")
+
+    def test_idle_sleep_goes_ahead_when_logind_cannot_be_read(self):
+        self.inhibitors.write_text("not json", encoding="utf-8")
+        self.assertEqual(self.sleep("--idle"), "suspend")
+        self.environment["SANDMAN_INHIBITORS_PATH"] = str(self.inhibitors.parent / "missing")
+        self.assertEqual(self.sleep("--idle"), "suspend")
 
 
 if __name__ == "__main__":

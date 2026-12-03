@@ -278,7 +278,8 @@ Item {
     if (!root.sleepEnabled || !root.idleAllowed || suspendProcess.running) return
     root.suspendPending = true
     root.lastError = ""
-    suspendProcess.command = ["python3", root.helperPath, "sleep"]
+    // --idle: back off while an application holds a sleep inhibitor.
+    suspendProcess.command = ["python3", root.helperPath, "sleep", "--idle"]
       .concat(root.hibernateSeconds > 0 ? ["--hibernate-after"] : [])
     suspendProcess.running = true
   }
@@ -473,6 +474,8 @@ Item {
   Process {
     id: suspendProcess
     command: ["systemctl", "suspend"]
+    // Say in the shell log why sleep did not happen, e.g. which inhibitor held it off.
+    stderr: SplitParser { onRead: function(line) { console.info(line) } }
     onExited: function(exitCode) {
       root.suspendPending = false
       root.cancelIdleCycle()

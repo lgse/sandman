@@ -25,7 +25,10 @@ test("lid actions are normalized and labelled", () => {
   assert.equal(model.normalizedLidAction("invalid"), "system");
   assert.equal(model.lidActionLabel("nothing"), "Do nothing");
   assert.equal(model.lidActionLabel("system"), "System default");
+  assert.equal(model.lidActionLabel("shutdown"), "Shut down");
+  assert.equal(model.normalizedLidAction("shutdown"), "shutdown");
   assert.equal(model.parseConfig('{"lid":"hibernate"}').lid, "hibernate");
+  assert.equal(model.parseConfig('{"lid":"shutdown"}').lid, "shutdown");
 });
 
 test("formatDuration produces compact labels", () => {

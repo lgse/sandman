@@ -218,6 +218,17 @@ class SandmanHelperTest(unittest.TestCase):
         self.assertIn('hl.unbind("switch:on:Lid Switch")', bindings)
         self.assertIn("omarchy-hyprland-monitor-clamshell", bindings)
 
+    def test_shutdown_lid_action_is_accepted_and_managed(self):
+        self.run_helper("init")
+        self.assertEqual(
+            self.run_helper("set-lid", "shutdown"),
+            {"screensaver": 150, "display": 0, "lock": 300, "sleep": 0, "hibernate": 0, "lid": "shutdown"},
+        )
+        self.assertEqual(json.loads(self.config.read_text())["lid"], "shutdown")
+        bindings = self.hypr_bindings.read_text(encoding="utf-8")
+        self.assertIn("BEGIN Sandman lid action override", bindings)
+        self.assertIn('hl.unbind("switch:on:Lid Switch")', bindings)
+
     def test_system_lid_action_removes_hyprland_override(self):
         self.config.write_text(json.dumps({"lid": "display"}), encoding="utf-8")
         self.run_helper("init")

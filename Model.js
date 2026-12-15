@@ -5,7 +5,7 @@ var displayPresets = [0, 60, 120, 300, 600, 900, 1800]
 var lockPresets = [0, 300, 600, 900, 1800, 3600]
 var sleepPresets = [0, 900, 1800, 3600, 7200]
 var hibernatePresets = [0, 1800, 3600, 7200, 14400, 28800]
-var lidActions = ["system", "nothing", "display", "sleep", "hibernate"]
+var lidActions = ["system", "nothing", "display", "sleep", "hibernate", "shutdown"]
 
 var maxTimeoutSeconds = 7 * 24 * 60 * 60
 
@@ -48,6 +48,7 @@ function lidActionLabel(action) {
   case "display": return "Display off"
   case "sleep": return "Sleep"
   case "hibernate": return "Hibernate"
+  case "shutdown": return "Shut down"
   default: return "System default"
   }
 }

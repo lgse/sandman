@@ -59,6 +59,7 @@ Item {
     if (root.action === "display") turnDisplayOff()
     else if (root.action === "sleep") requestPowerAction("suspend")
     else if (root.action === "hibernate") requestPowerAction("hibernate")
+    else if (root.action === "shutdown") requestPowerAction("poweroff")
   }
 
   function handleOpened() {
@@ -321,9 +322,11 @@ Item {
       if (exitCode !== 0)
         root.errorOccurred(completedAction === "hibernate"
           ? "Could not hibernate the computer"
-          : root.hibernateAfterSleep
-            ? "Could not suspend then hibernate the computer"
-            : "Could not suspend the computer")
+          : completedAction === "poweroff"
+            ? "Could not shut down the computer"
+            : root.hibernateAfterSleep
+              ? "Could not suspend then hibernate the computer"
+              : "Could not suspend the computer")
     }
   }
 }

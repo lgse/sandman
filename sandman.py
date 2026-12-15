@@ -20,7 +20,7 @@ DEFAULT_LOCK = 300
 DEFAULT_SLEEP = 0
 DEFAULT_HIBERNATE = 0
 DEFAULT_LID_ACTION = "system"
-LID_ACTIONS = ("system", "nothing", "display", "sleep", "hibernate")
+LID_ACTIONS = ("system", "nothing", "display", "sleep", "hibernate", "shutdown")
 OFF_TIMEOUT = 7 * 24 * 60 * 60
 MAX_TIMEOUT = OFF_TIMEOUT
 HYPR_OVERRIDE_BEGIN = "-- BEGIN Sandman lid action override"
@@ -33,7 +33,7 @@ hl.unbind("switch:on:Lid Switch")
 o.bind("switch:on:Lid Switch", nil, "omarchy-hyprland-monitor-clamshell", {{ locked = true }})
 {HYPR_OVERRIDE_END}
 """
-MANAGED_LID_ACTIONS = {"nothing", "display", "sleep", "hibernate"}
+MANAGED_LID_ACTIONS = {"nothing", "display", "sleep", "hibernate", "shutdown"}
 SYSTEMD_SLEEP_CONFIG = Path("/etc/systemd/sleep.conf.d/90-sandman.conf")
 
 
